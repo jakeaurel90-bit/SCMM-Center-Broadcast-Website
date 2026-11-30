@@ -908,21 +908,22 @@ body{overflow-x:hidden}
             if (!text) return '';
             const urlRegex = /(https?:\/\/[^\s]+)/g;
             const match = text.match(urlRegex);
-            const directUrl = match ? match[0].replace(/[.,;!?)]$/, '') : '';
+            const looseUrl = text.match(/(?:www\.)?(?:[\w-]+\.)+[a-z]{2,}\/[^\s]*/i);
+            const directUrl = match ? match[0].replace(/[.,;!?)]$/, '') : (looseUrl ? 'https://' + looseUrl[0].replace(/[.,;!?)]$/, '') : '');
 
             let mediaHtml = '';
 
-            const fbRegex = /(https?:\/\/(?:www\.)?(?:facebook\.com|fb\.watch|[\w.-]+\/videos\/|[\w.-]+\/live_videos\/)[^\s]+)/g;
+            const fbRegex = /(?:https?:\/\/)?(?:[\w-]+\.)*(?:facebook\.com|fb\.watch|fb\.com|fb\.me)\/[^\s]+|https?:\/\/[\w.-]+\/(?:videos|live_videos)\/[^\s]+/gi;
             const fbMatch = text.match(fbRegex);
             if (fbMatch) {
                 const rawUrl = fbMatch[0].replace(/[.,;!?)]$/, '');
-                const cleanUrl = encodeURIComponent(rawUrl);
+                const cleanUrl = encodeURIComponent((/^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl).replace(/^(https?:\/\/)(?:m|web|mbasic|touch|mobile)\.facebook\.com/i, '$1www.facebook.com'));
                 mediaHtml = videoFacade(
                     `https://www.facebook.com/plugins/video.php?href=${cleanUrl}&amp;show_text=false&amp;width=560&amp;autoplay=true`,
                     '', 'Facebook video - click to play');
             }
 
-            const ytRegex = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/g;
+            const ytRegex = /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|live\/|embed\/|shorts\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/g;
             const ytMatch = ytRegex.exec(text);
             if (ytMatch && ytMatch[1]) {
                 const ytId = ytMatch[1];
@@ -931,11 +932,11 @@ body{overflow-x:hidden}
                     `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`, 'YouTube video - click to play');
             }
 
-            if (directUrl && !(videoOnly && mediaHtml)) {
+            if (directUrl && !(videoOnly && mediaHtml && !fbMatch)) {
                 mediaHtml += `
                     <div class="open-link">
                         <a href="${esc(directUrl)}" target="_blank" rel="noopener" style="color: #e2b13c; font-weight: bold; text-decoration: none; font-size: 14px; word-break: break-all;">
-                            Open on ${/facebook|fb\.watch/.test(directUrl) ? 'Facebook' : /youtu/.test(directUrl) ? 'YouTube' : 'the original page'} &#8599;
+                            Open on ${/facebook|fb\.watch|fb\.com|fb\.me/.test(directUrl) ? 'Facebook' : /youtu/.test(directUrl) ? 'YouTube' : 'the original page'} &#8599;
                         </a>
                     </div>
                 `;
@@ -982,7 +983,7 @@ body{overflow-x:hidden}
                     <div class="announcement-card-header">
                         <span class="announcement-title">${esc(post.title)}</span>${badge}
                     </div>
-                    <div class="scripture-body" style="color: #333; margin-top: 5px; white-space: pre-line;">${isLive || /^https?:\/\/\S+$/.test((post.content || '').trim()) ? '' : esc(post.content)}</div>
+                    <div class="scripture-body" style="color: #333; margin-top: 5px; white-space: pre-line;">${isLive || /^(?:https?:\/\/)?[\w.-]+\.[a-z]{2,}\/\S*$/i.test((post.content || '').trim()) ? '' : esc(post.content)}</div>
                     ${videoEmbedHtml}
                     ${uploadedImageHtml}
                     ${uploadedVideoHtml}
