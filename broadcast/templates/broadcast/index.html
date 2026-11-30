@@ -235,6 +235,16 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
 #posts-container[data-tab="news"] .announcement-card.featured{grid-column:auto;border-left-width:5px;box-shadow:0 2px 10px rgba(60,50,20,.06)}
 </style>
 <!-- scmm-news-feed:end -->
+<!-- scmm-thumbs:start -->
+<style>
+.thumb-preview{display:none;align-items:center;gap:10px;margin-bottom:8px}
+.thumb-preview img{width:160px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.post-creation-panel .thumb-preview button{width:auto;background:#e8dfc6;color:#1d2f2a;border:0;border-radius:6px;padding:6px 12px;font-size:11px;font-weight:bold;text-transform:uppercase;cursor:pointer;letter-spacing:0}
+.thumb-hint{font-size:11.5px;color:#6b6a55;margin-bottom:12px;line-height:1.4}
+.thumb-btn{background:#fff8ea;color:#0b5d4b;border:1px solid var(--line);border-radius:4px;padding:6px 10px;font-size:11px;font-weight:bold;text-transform:uppercase;cursor:pointer}
+.thumb-btn:hover{background:#eef6f2}
+</style>
+<!-- scmm-thumbs:end -->
 </head>
 <body>
 
@@ -312,6 +322,11 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
 
                         <label style="display:block; color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;">Upload Video (optional)</label>
                         <input type="file" id="new-post-video" accept="video/*" style="margin-bottom: 12px;">
+
+                        <label for="new-post-thumb" style="display:block; color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;">Thumbnail (optional)</label>
+                        <input type="file" id="new-post-thumb" accept="image/*" style="margin-bottom: 8px;" onchange="previewThumb()">
+                        <div id="thumb-preview" class="thumb-preview" style="display:none;"><img alt="Thumbnail preview"><button type="button" onclick="clearThumb()">Remove</button></div>
+                        <div class="thumb-hint">Shown as the cover of the post or video. Best size: 16:9 (for example 1280 x 720). If you skip it, YouTube links and uploaded videos get one automatically.</div>
 
                         <div id="upload-progress" style="color: var(--accent-gold); font-size: 12px; margin-bottom: 10px; display:none;"></div>
 
@@ -589,6 +604,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
             const content = contentInput.value.trim();
             const imageFile = currentSection === 'live' ? null : imageInput.files[0];
             const videoFile = currentSection === 'live' ? null : videoInput.files[0];
+            const thumbFile = document.getElementById('new-post-thumb').files[0];
 
             if (!title && !content && !imageFile && !videoFile) {
                 alert('Please provide text, a link, a picture, or a video to publish.');
@@ -617,6 +633,12 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                     videoUrl = await uploadToCloudinary(videoFile, 'video');
                 }
 
+                let thumbnailUrl = '';
+                if (thumbFile) {
+                    progressEl.innerText = 'Uploading thumbnail...';
+                    thumbnailUrl = await uploadThumb(thumbFile);
+                }
+
                 progressEl.innerText = 'Saving post...';
                 const currentPosts = await getPostsFromCloud();
 
@@ -627,6 +649,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                     content: content,
                     imageUrl: imageUrl,
                     videoUrl: videoUrl,
+                    thumbnailUrl: thumbnailUrl,
                     date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
                 };
 
@@ -651,6 +674,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                 contentInput.value = '';
                 imageInput.value = '';
                 videoInput.value = '';
+                clearThumb();
                 fetchOnlinePosts();
                 alert('Successfully published live online for all devices!');
             } catch (err) {
@@ -673,6 +697,61 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
             } catch (err) {
                 alert("Delete failed: " + err.message);
             }
+        }
+
+        // ---- Thumbnails ----
+        async function uploadThumb(file) {
+            if (!/^image\//.test(file.type)) throw new Error('Thumbnail must be an image file.');
+            if (file.size > 8 * 1024 * 1024) throw new Error('Thumbnail must be under 8 MB.');
+            const url = await uploadToCloudinary(file, 'image');
+            return url.replace('/image/upload/', '/image/upload/c_fill,g_auto,w_800,h_450,q_auto,f_auto/');
+        }
+        function videoThumb(videoUrl) {
+            if (!/^https:\/\/res\.cloudinary\.com\//.test(videoUrl || '')) return '';
+            return videoUrl.replace('/video/upload/', '/video/upload/so_0,c_fill,w_800,h_450,q_auto/').replace(/\.[A-Za-z0-9]+$/, '.jpg');
+        }
+        function ownThumb(post) {
+            const t = post && post.thumbnailUrl;
+            return (t && /^https:\/\/res\.cloudinary\.com\//.test(t)) ? t : '';
+        }
+        function thumbFor(post) {
+            return ownThumb(post) || videoThumb(post && post.videoUrl);
+        }
+        function previewThumb() {
+            const input = document.getElementById('new-post-thumb');
+            const box = document.getElementById('thumb-preview');
+            const f = input.files[0];
+            if (!f) { box.style.display = 'none'; return; }
+            box.querySelector('img').src = URL.createObjectURL(f);
+            box.style.display = 'flex';
+        }
+        function clearThumb() {
+            const input = document.getElementById('new-post-thumb');
+            if (input) input.value = '';
+            const box = document.getElementById('thumb-preview');
+            if (box) box.style.display = 'none';
+        }
+        function changeThumb(id) {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.onchange = async () => {
+                const f = input.files[0];
+                if (!f) return;
+                try {
+                    const url = await uploadThumb(f);
+                    const posts = await getPostsFromCloud();
+                    const p = posts.find(x => x.id === id);
+                    if (!p) return;
+                    p.thumbnailUrl = url;
+                    await savePostsToCloud(posts);
+                    lastRenderedPostsHash = '';
+                    fetchOnlinePosts();
+                } catch (e) {
+                    alert('Could not update the thumbnail: ' + e.message);
+                }
+            };
+            input.click();
         }
 
         function esc(s) {
@@ -706,7 +785,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
             el.appendChild(frame);
         }
 
-        function parseAndEmbedVideo(text, videoOnly) {
+        function parseAndEmbedVideo(text, videoOnly, customThumb) {
             if (!text) return '';
             const urlRegex = /(https?:\/\/[^\s]+)/g;
             const match = text.match(urlRegex);
@@ -721,7 +800,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                 const cleanUrl = encodeURIComponent(rawUrl);
                 mediaHtml = videoFacade(
                     `https://www.facebook.com/plugins/video.php?href=${cleanUrl}&amp;show_text=false&amp;width=560&amp;autoplay=true`,
-                    '', 'Facebook video - click to play');
+                    customThumb || '', 'Facebook video - click to play');
             }
 
             const ytRegex = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/g;
@@ -730,7 +809,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                 const ytId = ytMatch[1];
                 mediaHtml = videoFacade(
                     `https://www.youtube.com/embed/${ytId}?autoplay=1&amp;rel=0`,
-                    `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`, 'YouTube video - click to play');
+                    customThumb || `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`, 'YouTube video - click to play');
             }
 
             if (directUrl && !(videoOnly && mediaHtml)) {
@@ -770,7 +849,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                 const card = document.createElement('div');
                 card.className = 'announcement-card';
                 const isLive = currentSection === 'live';
-                const videoEmbedHtml = parseAndEmbedVideo((post.content || "") + " " + (post.title || ""), isLive);
+                const videoEmbedHtml = parseAndEmbedVideo((post.content || "") + " " + (post.title || ""), isLive, ownThumb(post));
 
                 let uploadedImageHtml = '';
                 if (post.imageUrl && !isLive) {
@@ -779,7 +858,12 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
 
                 let uploadedVideoHtml = '';
                 if (post.videoUrl && !isLive) {
-                    uploadedVideoHtml = `<video controls preload="none" playsinline style="width:100%; border-radius:8px; margin-top:12px; display:block; background:#000;"><source src="${post.videoUrl}"></video>`;
+                    uploadedVideoHtml = `<video controls preload="none" playsinline poster="${esc(thumbFor(post))}" style="width:100%; border-radius:8px; margin-top:12px; display:block; background:#000;"><source src="${post.videoUrl}"></video>`;
+                }
+
+                let thumbOnlyHtml = '';
+                if (!videoEmbedHtml && !uploadedVideoHtml && ownThumb(post) && !(post.imageUrl && !isLive)) {
+                    thumbOnlyHtml = `<img src="${esc(ownThumb(post))}" style="width:100%; border-radius:8px; margin-top:12px; display:block; aspect-ratio:16/9; object-fit:cover;" alt="Thumbnail">`;
                 }
 
                 card.innerHTML = `
@@ -787,11 +871,13 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                         <span class="announcement-title">${esc(post.title)}</span>
                         <span class="post-actions">
                             <select class="move-select" aria-label="Move to section" onchange="movePost('${post.id}', this.value)">${moveOptions(catOf(post))}</select>
+                            <button class="thumb-btn" onclick="changeThumb('${post.id}')">Thumbnail</button>
                             <button class="delete-post-btn" onclick="deletePost('${post.id}')">Delete</button>
                         </span>
                     </div>
                     <div class="scripture-body" style="color: #333; margin-top: 5px; white-space: pre-line;">${isLive || /^https?:\/\/\S+$/.test((post.content || '').trim()) ? '' : esc(post.content)}</div>
                     ${videoEmbedHtml}
+                    ${thumbOnlyHtml}
                     ${uploadedImageHtml}
                     ${uploadedVideoHtml}
                     <div style="font-size: 10px; color: #888; margin-top: 10px; text-transform: uppercase;">Published: ${post.date}</div>
