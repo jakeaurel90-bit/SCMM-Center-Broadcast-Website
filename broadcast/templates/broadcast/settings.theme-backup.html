@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Settings — SCMM</title>
+
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0b2545">
+    <link rel="icon" href="/icon-192.png">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+
+    <style>
+        :root {
+            --bg-dark-blue: #0b2545;
+            --panel-blue: #13315c;
+            --accent-gold: #e2b13c;
+            --text-light: #ffffff;
+            --text-muted: #8da9c4;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #0d2c54; color: #333; min-height: 100vh; }
+        .site-sidebar { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: var(--bg-dark-blue, #0b2545); border-right: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; z-index: 1000; transition: transform 0.25s ease; overflow-y: auto; }
+        .site-sidebar-brand { display: flex; flex-direction: column; align-items: center; padding: 30px 15px 20px; border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0; }
+        .site-sidebar-logo { width: 60px; height: auto; margin-bottom: 8px; }
+        .site-sidebar-title { color: #ffffff; font-weight: bold; letter-spacing: 1px; font-size: 15px; text-align: center; }
+        .site-sidebar-nav { display: flex; flex-direction: column; padding: 15px 0; }
+        .site-sidebar-link { color: var(--text-muted, #8da9c4); text-decoration: none; padding: 13px 22px; font-size: 13px; letter-spacing: 0.3px; border-left: 3px solid transparent; }
+        .site-sidebar-link:hover { background: rgba(255,255,255,0.06); color: #ffffff; }
+        .site-sidebar-link.active { background: rgba(226,177,60,0.12); color: var(--accent-gold, #e2b13c); border-left: 3px solid var(--accent-gold, #e2b13c); font-weight: bold; }
+        .sidebar-toggle-btn { display: none; position: fixed; top: 14px; left: 14px; z-index: 1100; background: var(--accent-gold, #e2b13c); color: #111; border: none; width: 40px; height: 40px; border-radius: 8px; font-size: 18px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+        .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 999; }
+        .sidebar-overlay.show { display: block; }
+        .site-main-content { margin-left: 220px; min-height: 100vh; }
+        @media (max-width: 768px) {
+            .site-sidebar { transform: translateX(-100%); }
+            .site-sidebar.open { transform: translateX(0); }
+            .sidebar-toggle-btn { display: block; }
+            .site-main-content { margin-left: 0; }
+        }
+        .page-header { background-color: var(--bg-dark-blue); padding: 20px 30px; display: flex; align-items: center; gap: 15px; border-bottom: 2px solid rgba(255,255,255,0.05); }
+        .page-header h1 { color: var(--text-light); font-size: 20px; font-weight: 600; letter-spacing: 0.5px; }
+        .page-body { max-width: 800px; margin: 0 auto; padding: 40px 20px; }
+        .content-card { background-color: var(--text-light); border-radius: 12px; padding: 30px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
+        .content-card h2 { color: var(--bg-dark-blue); font-size: 20px; margin-bottom: 15px; }
+        .content-card p { color: #444; font-size: 14px; line-height: 1.7; margin-bottom: 15px; }
+        .placeholder-note { background: rgba(226,177,60,0.12); border-left: 4px solid var(--accent-gold); padding: 12px 16px; border-radius: 6px; font-size: 12.5px; color: #7a5c14; margin-top: 20px; }
+        .settings-section { margin-bottom: 30px; }
+        .settings-section:last-child { margin-bottom: 0; }
+        .settings-section h3 { color: var(--bg-dark-blue); font-size: 15px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 2px solid #eee; }
+        .settings-field { margin-bottom: 14px; }
+        .settings-field label { display: block; color: #555; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 5px; }
+        .settings-field input, .settings-field textarea { width: 100%; padding: 10px 14px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; font-family: inherit; outline: none; }
+        .settings-field input:focus, .settings-field textarea:focus { border-color: var(--accent-gold); }
+        .settings-field textarea { resize: vertical; min-height: 60px; }
+        .settings-save-btn { background: linear-gradient(180deg, var(--accent-gold) 0%, #c49429 100%); color: #111; padding: 12px 28px; border: none; border-radius: 6px; font-weight: bold; font-size: 13px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; }
+        .settings-save-btn:disabled { background: #999; cursor: not-allowed; }
+        .settings-status { font-size: 13px; margin-top: 12px; display: none; }
+        .settings-status.success { color: #2a7a3b; display: block; }
+        .settings-status.error { color: #b03030; display: block; }
+        .account-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: #f7f7f7; border-radius: 6px; margin-bottom: 8px; }
+        .account-row .account-name { font-weight: bold; color: var(--bg-dark-blue); }
+        .account-row .account-you-tag { color: var(--accent-gold); font-size: 11px; text-transform: uppercase; margin-left: 8px; }
+        .account-remove-btn { background: #8b2635; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-size: 11px; font-weight: bold; cursor: pointer; text-transform: uppercase; }
+        .account-remove-btn:disabled { background: #ccc; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+    <button class="sidebar-toggle-btn" id="sidebarToggleBtn" onclick="toggleSiteSidebar()">☰</button>
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSiteSidebar()"></div>
+    <aside class="site-sidebar" id="siteSidebar">
+        <div class="site-sidebar-brand">
+            <img src="/sda-logo.png" alt="Seventh-day Adventist Church Symbol" class="site-sidebar-logo">
+            <div class="site-sidebar-title">SCMM</div>
+        </div>
+        <nav class="site-sidebar-nav">
+            <a href="/index.html" class="site-sidebar-link" data-page="dashboard" id="dashboardNavLink" style="display:none;">Dashboard</a>
+            <a href="/viewer.html" class="site-sidebar-link" data-page="viewer">Live Broadcast</a>
+            <a href="/about.html" class="site-sidebar-link" data-page="about">About Us</a>
+            <a href="/organization.html" class="site-sidebar-link" data-page="organization">Organization</a>
+            <a href="/scmm-department.html" class="site-sidebar-link" data-page="scmm-department">SCMM Department</a>
+            <a href="/administrators.html" class="site-sidebar-link" data-page="administrators">Administrators and Directors</a>
+            <a href="/settings.html" class="site-sidebar-link" data-page="settings">Settings</a>
+        </nav>
+    </aside>
+    <div class="site-main-content">
+        <header class="page-header">
+            <h1>Settings</h1>
+        </header>
+        <div class="page-body">
+            <div class="content-card">
+                <h2>Settings</h2>
+                <p>Edit the theme banner and scripture cards shown on your Dashboard and Live Broadcast page. Changes save instantly and appear on both pages within a few seconds.</p>
+
+                <form onsubmit="saveSiteContent(event)">
+                    <div class="settings-section">
+                        <h3>Theme Banner</h3>
+                        <div class="settings-field">
+                            <label for="input-theme-tag">Small Label (e.g. "This Month's Theme:")</label>
+                            <input type="text" id="input-theme-tag" maxlength="60">
+                        </div>
+                        <div class="settings-field">
+                            <label for="input-theme-title">Main Theme Title</label>
+                            <input type="text" id="input-theme-title" maxlength="100">
+                        </div>
+                    </div>
+
+                    <div class="settings-section">
+                        <h3>Scripture Card 1</h3>
+                        <div class="settings-field">
+                            <label for="input-verse1-label">Card Label (e.g. "Daily Memory Verse")</label>
+                            <input type="text" id="input-verse1-label" maxlength="60">
+                        </div>
+                        <div class="settings-field">
+                            <label for="input-verse1-reference">Bible Reference (e.g. "Philippians 4:13")</label>
+                            <input type="text" id="input-verse1-reference" maxlength="60">
+                        </div>
+                        <div class="settings-field">
+                            <label for="input-verse1-text">Verse Text</label>
+                            <textarea id="input-verse1-text" maxlength="300"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="settings-section">
+                        <h3>Scripture Card 2</h3>
+                        <div class="settings-field">
+                            <label for="input-verse2-label">Card Label (e.g. "Sabbath Focus Devotional Quote")</label>
+                            <input type="text" id="input-verse2-label" maxlength="60">
+                        </div>
+                        <div class="settings-field">
+                            <label for="input-verse2-reference">Bible Reference (e.g. "Proverbs 16:3")</label>
+                            <input type="text" id="input-verse2-reference" maxlength="60">
+                        </div>
+                        <div class="settings-field">
+                            <label for="input-verse2-text">Verse Text</label>
+                            <textarea id="input-verse2-text" maxlength="300"></textarea>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="settings-save-btn" id="saveSettingsBtn">Save Changes</button>
+                    <div class="settings-status" id="settingsStatus"></div>
+                </form>
+            </div>
+
+            <div class="content-card" style="margin-top: 20px;">
+                <h2>Account Management</h2>
+                <p>Currently logged in as: <strong id="currentUsernameLabel">—</strong></p>
+
+                <div class="settings-section">
+                    <h3>Change Your Password</h3>
+                    <form onsubmit="changePassword(event)">
+                        <div class="settings-field">
+                            <label for="input-current-password">Current Password</label>
+                            <input type="password" id="input-current-password" autocomplete="off" required>
+                        </div>
+                        <div class="settings-field">
+                            <label for="input-new-password">New Password</label>
+                            <input type="password" id="input-new-password" autocomplete="new-password" required>
+                        </div>
+                        <div class="settings-field">
+                            <label for="input-confirm-password">Confirm New Password</label>
+                            <input type="password" id="input-confirm-password" autocomplete="new-password" required>
+                        </div>
+                        <button type="submit" class="settings-save-btn" id="changePasswordBtn">Update Password</button>
+                        <div class="settings-status" id="changePasswordStatus"></div>
+                    </form>
+                </div>
+
+                <div class="settings-section">
+                    <h3>Add a Staff Account</h3>
+                    <form onsubmit="addStaffAccount(event)">
+                        <div class="settings-field">
+                            <label for="input-new-staff-username">New Staff Username</label>
+                            <input type="text" id="input-new-staff-username" autocomplete="off" required>
+                        </div>
+                        <div class="settings-field">
+                            <label for="input-new-staff-password">New Staff Password</label>
+                            <input type="password" id="input-new-staff-password" autocomplete="new-password" required>
+                        </div>
+                        <div class="settings-field">
+                            <label for="input-authorize-password">Your Current Password (to authorize)</label>
+                            <input type="password" id="input-authorize-password" autocomplete="off" required>
+                        </div>
+                        <button type="submit" class="settings-save-btn" id="addAccountBtn">Add Staff Account</button>
+                        <div class="settings-status" id="addAccountStatus"></div>
+                    </form>
+                </div>
+
+                <div class="settings-section">
+                    <h3>Existing Staff Accounts</h3>
+                    <div id="accountsList" style="font-size: 13.5px; color: #444;">Loading...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const FIREBASE_DB_URL = "https://scmm-broadcast-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+        function toggleSiteSidebar() {
+            document.getElementById('siteSidebar').classList.toggle('open');
+            document.getElementById('sidebarOverlay').classList.toggle('show');
+        }
+
+        async function loadCurrentSettings() {
+            try {
+                const response = await fetch(FIREBASE_DB_URL + "/siteContent.json?t=" + Date.now(), {
+                    cache: "no-store"
+                });
+                const content = (await response.json()) || {};
+
+                document.getElementById('input-theme-tag').value = content.themeTag || "This Month's Theme:";
+                document.getElementById('input-theme-title').value = content.themeTitle || "REACHING MINDS, TOUCHING HEARTS.";
+                document.getElementById('input-verse1-label').value = content.verse1Label || "Daily Memory Verse";
+                document.getElementById('input-verse1-reference').value = content.verse1Reference || "Philippians 4:13";
+                document.getElementById('input-verse1-text').value = content.verse1Text || '"I can do all things through Christ who strengthens me."';
+                document.getElementById('input-verse2-label').value = content.verse2Label || "Sabbath Focus Devotional Quote";
+                document.getElementById('input-verse2-reference').value = content.verse2Reference || "Proverbs 16:3";
+                document.getElementById('input-verse2-text').value = content.verse2Text || '"Commit your actions to the Lord, and your plans will succeed."';
+            } catch (e) {
+                console.error('Failed to load current settings:', e);
+            }
+        }
+
+        async function saveSiteContent(event) {
+            event.preventDefault();
+            const btn = document.getElementById('saveSettingsBtn');
+            const status = document.getElementById('settingsStatus');
+            btn.disabled = true;
+            btn.innerText = 'Saving...';
+            status.className = 'settings-status';
+            status.innerText = '';
+
+            const content = {
+                themeTag: document.getElementById('input-theme-tag').value.trim(),
+                themeTitle: document.getElementById('input-theme-title').value.trim(),
+                verse1Label: document.getElementById('input-verse1-label').value.trim(),
+                verse1Reference: document.getElementById('input-verse1-reference').value.trim(),
+                verse1Text: document.getElementById('input-verse1-text').value.trim(),
+                verse2Label: document.getElementById('input-verse2-label').value.trim(),
+                verse2Reference: document.getElementById('input-verse2-reference').value.trim(),
+                verse2Text: document.getElementById('input-verse2-text').value.trim()
+            };
+
+            try {
+                const res = await fetch(FIREBASE_DB_URL + "/siteContent.json", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(content)
+                });
+                if (!res.ok) throw new Error("Save failed (" + res.status + ")");
+
+                status.className = 'settings-status success';
+                status.innerText = '✓ Saved! Changes are now live on the Dashboard and Live Broadcast page.';
+            } catch (e) {
+                status.className = 'settings-status error';
+                status.innerText = 'Could not save: ' + e.message;
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Save Changes';
+            }
+        }
+
+        window.onload = function() {
+            if (sessionStorage.getItem('scmm_admin_logged') !== 'true') {
+                window.location.href = 'login.html';
+                return;
+            }
+            document.getElementById('dashboardNavLink').style.display = '';
+            document.querySelectorAll('.site-sidebar-link').forEach(link => {
+                if (link.getAttribute('data-page') === 'settings') {
+                    link.classList.add('active');
+                }
+            });
+            loadCurrentSettings();
+
+            const currentUsername = sessionStorage.getItem('scmm_admin_username') || '(unknown)';
+            document.getElementById('currentUsernameLabel').innerText = currentUsername;
+            loadAccountsList();
+        };
+
+        // ======================================================================
+        // ACCOUNT MANAGEMENT
+        // ======================================================================
+        async function changePassword(event) {
+            event.preventDefault();
+            const btn = document.getElementById('changePasswordBtn');
+            const status = document.getElementById('changePasswordStatus');
+            const username = sessionStorage.getItem('scmm_admin_username');
+            const currentPassword = document.getElementById('input-current-password').value;
+            const newPassword = document.getElementById('input-new-password').value;
+            const confirmPassword = document.getElementById('input-confirm-password').value;
+
+            status.className = 'settings-status';
+            status.innerText = '';
+
+            if (newPassword !== confirmPassword) {
+                status.className = 'settings-status error';
+                status.innerText = 'New password and confirmation do not match.';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = 'Updating...';
+
+            try {
+                const res = await fetch('/api/change-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, currentPassword, newPassword })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    status.className = 'settings-status success';
+                    status.innerText = '✓ Password updated.';
+                    event.target.reset();
+                } else {
+                    status.className = 'settings-status error';
+                    status.innerText = data.message || 'Could not update password.';
+                }
+            } catch (e) {
+                status.className = 'settings-status error';
+                status.innerText = 'Connection error. Please try again.';
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Update Password';
+            }
+        }
+
+        async function addStaffAccount(event) {
+            event.preventDefault();
+            const btn = document.getElementById('addAccountBtn');
+            const status = document.getElementById('addAccountStatus');
+            const authUsername = sessionStorage.getItem('scmm_admin_username');
+            const authPassword = document.getElementById('input-authorize-password').value;
+            const newUsername = document.getElementById('input-new-staff-username').value.trim();
+            const newPassword = document.getElementById('input-new-staff-password').value;
+
+            status.className = 'settings-status';
+            status.innerText = '';
+            btn.disabled = true;
+            btn.innerText = 'Adding...';
+
+            try {
+                const res = await fetch('/api/add-account', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ authUsername, authPassword, newUsername, newPassword })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    status.className = 'settings-status success';
+                    status.innerText = '✓ Staff account added.';
+                    event.target.reset();
+                    loadAccountsList();
+                } else {
+                    status.className = 'settings-status error';
+                    status.innerText = data.message || 'Could not add account.';
+                }
+            } catch (e) {
+                status.className = 'settings-status error';
+                status.innerText = 'Connection error. Please try again.';
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Add Staff Account';
+            }
+        }
+
+        async function loadAccountsList() {
+            const list = document.getElementById('accountsList');
+            try {
+                const res = await fetch('/api/list-accounts');
+                const data = await res.json();
+                const usernames = data.usernames || [];
+                const currentUsername = sessionStorage.getItem('scmm_admin_username');
+
+                list.innerHTML = '';
+                usernames.forEach(name => {
+                    const row = document.createElement('div');
+                    row.className = 'account-row';
+                    const isYou = name === currentUsername;
+                    row.innerHTML = `
+                        <span class="account-name">${name}${isYou ? '<span class="account-you-tag">You</span>' : ''}</span>
+                        ${!isYou ? `<button class="account-remove-btn" onclick="removeStaffAccount('${name}')">Remove</button>` : ''}
+                    `;
+                    list.appendChild(row);
+                });
+            } catch (e) {
+                list.innerText = 'Could not load accounts.';
+            }
+        }
+
+        async function removeStaffAccount(targetUsername) {
+            const authPassword = prompt('Enter your current password to confirm removing "' + targetUsername + '":');
+            if (!authPassword) return;
+
+            const authUsername = sessionStorage.getItem('scmm_admin_username');
+            try {
+                const res = await fetch('/api/remove-account', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ authUsername, authPassword, targetUsername })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    loadAccountsList();
+                } else {
+                    alert(data.message || 'Could not remove account.');
+                }
+            } catch (e) {
+                alert('Connection error. Please try again.');
+            }
+        }
+    </script>
+</body>
+</html>

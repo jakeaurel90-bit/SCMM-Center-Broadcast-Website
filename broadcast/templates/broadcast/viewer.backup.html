@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCMM Live Media Center</title>
+
+    <!-- PWA installability -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0b2545">
+    <link rel="icon" href="/icon-192.png">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="SCMM Live">
+
+    <style>
+        :root {
+            --bg-dark-blue: #0b2545;
+            --panel-blue: #13315c;
+            --accent-gold: #e2b13c;
+            --text-light: #ffffff;
+            --text-muted: #8da9c4;
+            --danger-red: #8b2635;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #0d2c54; color: #333; min-height: 100vh; }
+
+        #loader { text-align: center; color: white; padding: 80px 20px; font-size: 16px; letter-spacing: 1px; }
+
+        header { background-color: var(--bg-dark-blue); padding: 20px 30px; display: flex; align-items: center; gap: 15px; border-bottom: 2px solid rgba(255,255,255,0.05); }
+        .header-emblem { width: 36px; height: 36px; flex-shrink: 0; }
+        .header-titles h2 { color: var(--text-muted); font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; }
+        .header-titles h1 { color: var(--text-light); font-size: 20px; font-weight: 600; letter-spacing: 0.5px; }
+
+        .viewer-body { max-width: 900px; margin: 0 auto; padding: 20px; }
+
+        .theme-banner { background: linear-gradient(rgba(11, 37, 69, 0.4), rgba(11, 37, 69, 0.7)), url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&q=80&w=1000') center/cover; border-radius: 12px; height: 180px; padding: 30px; display: flex; flex-direction: column; justify-content: flex-end; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px; }
+        .theme-tag { color: var(--accent-gold); font-size: 11px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+        .theme-title { color: var(--text-light); font-size: 24px; font-weight: 800; line-height: 1.2; letter-spacing: 0.5px; }
+
+        .chronometer-enclosure { border: 2px solid var(--accent-gold); border-radius: 10px; padding: 15px; background: radial-gradient(circle at center, #112a4d 0%, #091930 100%); text-align: center; margin-bottom: 20px; }
+        .chronometer-header-date { color: var(--accent-gold); font-size: 10px; font-weight: bold; text-transform: uppercase; margin-bottom: 8px; }
+        .chronometer-readout-time { color: var(--text-light); font-size: 26px; font-family: 'Courier New', Courier, monospace; font-weight: bold; }
+        .chronometer-readout-time span { font-size: 15px; color: var(--text-muted); }
+        .chronometer-footer-location { color: var(--text-muted); font-size: 9px; text-transform: uppercase; margin-top: 8px; font-weight: bold; }
+
+        .announcement-card { background-color: var(--text-light); border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); margin-bottom: 15px; border-left: 5px solid #e2b13c; }
+        .announcement-card-header { border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 12px; }
+        .announcement-title { font-size: 15px; font-weight: bold; color: var(--bg-dark-blue); text-transform: uppercase; }
+        .video-container { width: 100%; height: 340px; background-color: #000000; border-radius: 8px; overflow: hidden; margin-top: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        .video-container iframe { width: 100%; height: 100%; border: none; display: block; }
+        .scripture-body { font-size: 13.5px; color: #444; line-height: 1.5; }
+
+        .scripture-display-rack { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        .scripture-card { background-color: var(--text-light); border-radius: 12px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); }
+        .scripture-card-header { font-size: 11px; font-weight: bold; color: #666; text-transform: uppercase; margin-bottom: 12px; border-bottom: 1px solid #eee; padding-bottom: 6px; }
+        .scripture-reference { font-size: 15px; font-weight: bold; color: var(--bg-dark-blue); margin-bottom: 4px; }
+
+        @media (max-width: 600px) {
+            .scripture-display-rack { grid-template-columns: 1fr; }
+        }
+
+        .sync-status { font-size: 10px; text-align: center; color: var(--text-muted); margin-top: 20px; padding-bottom: 20px; }
+
+        .comment-wall { background-color: var(--panel-blue); border-radius: 12px; padding: 20px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.08); }
+        .comment-wall-header { color: var(--accent-gold); font-size: 14px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px; }
+        .comment-form input, .comment-form textarea { width: 100%; padding: 10px 14px; margin-bottom: 10px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; color: white; font-size: 13px; outline: none; }
+        .comment-form textarea { resize: vertical; height: 60px; }
+        .comment-form button { background: linear-gradient(180deg, var(--accent-gold) 0%, #c49429 100%); color: #111; border: none; padding: 10px 20px; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px; }
+        .comment-form button:disabled { background: #666; cursor: not-allowed; }
+        #comments-list { margin-top: 15px; display: flex; flex-direction: column; gap: 10px; max-height: 320px; overflow-y: auto; }
+        .comment-item { background: rgba(255,255,255,0.06); border-radius: 8px; padding: 10px 14px; }
+        .comment-item .comment-name { color: var(--accent-gold); font-weight: bold; font-size: 12px; }
+        .comment-item .comment-text { color: var(--text-light); font-size: 13px; margin-top: 3px; line-height: 1.4; }
+        .comment-item .comment-date { color: var(--text-muted); font-size: 10px; margin-top: 4px; text-transform: uppercase; }
+        .comment-delete-btn { background-color: var(--danger-red, #8b2635); color: white; border: none; padding: 4px 10px; font-size: 10px; font-weight: bold; text-transform: uppercase; border-radius: 4px; cursor: pointer; flex-shrink: 0; }
+        .comment-edit-btn { background-color: rgba(255,255,255,0.15); color: white; border: none; padding: 4px 10px; font-size: 10px; font-weight: bold; text-transform: uppercase; border-radius: 4px; cursor: pointer; flex-shrink: 0; }
+        .comment-edit-textarea { width: 100%; padding: 8px 10px; margin-top: 6px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 6px; color: white; font-size: 13px; resize: vertical; min-height: 50px; outline: none; }
+        .comment-save-btn { background: linear-gradient(180deg, var(--accent-gold) 0%, #c49429 100%); color: #111; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 10px; cursor: pointer; text-transform: uppercase; }
+        .comment-cancel-btn { background: rgba(255,255,255,0.15); color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; font-size: 10px; cursor: pointer; text-transform: uppercase; }
+        .site-sidebar { position: fixed; top: 0; left: 0; width: 220px; height: 100vh; background: var(--bg-dark-blue, #0b2545); border-right: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; z-index: 1000; transition: transform 0.25s ease; overflow-y: auto; }
+        .site-sidebar-brand { display: flex; flex-direction: column; align-items: center; padding: 30px 15px 20px; border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0; }
+        .site-sidebar-logo { width: 60px; height: auto; margin-bottom: 8px; }
+        .site-sidebar-title { color: #ffffff; font-weight: bold; letter-spacing: 1px; font-size: 15px; text-align: center; }
+        .site-sidebar-nav { display: flex; flex-direction: column; padding: 15px 0; }
+        .site-sidebar-link { color: var(--text-muted, #8da9c4); text-decoration: none; padding: 13px 22px; font-size: 13px; letter-spacing: 0.3px; border-left: 3px solid transparent; }
+        .site-sidebar-link:hover { background: rgba(255,255,255,0.06); color: #ffffff; }
+        .site-sidebar-link.active { background: rgba(226,177,60,0.12); color: var(--accent-gold, #e2b13c); border-left: 3px solid var(--accent-gold, #e2b13c); font-weight: bold; }
+        .sidebar-toggle-btn { display: none; position: fixed; top: 14px; left: 14px; z-index: 1100; background: var(--accent-gold, #e2b13c); color: #111; border: none; width: 40px; height: 40px; border-radius: 8px; font-size: 18px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+        .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 999; }
+        .sidebar-overlay.show { display: block; }
+        .site-main-content { margin-left: 220px; min-height: 100vh; }
+        @media (max-width: 768px) {
+            .site-sidebar { transform: translateX(-100%); }
+            .site-sidebar.open { transform: translateX(0); }
+            .sidebar-toggle-btn { display: block; }
+            .site-main-content { margin-left: 0; }
+        }
+    </style>
+</head>
+<body>
+    <button class="sidebar-toggle-btn" id="sidebarToggleBtn" onclick="toggleSiteSidebar()">☰</button>
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSiteSidebar()"></div>
+    <aside class="site-sidebar" id="siteSidebar">
+        <div class="site-sidebar-brand">
+            <img src="/sda-logo.png" alt="Seventh-day Adventist Church Symbol" class="site-sidebar-logo">
+            <div class="site-sidebar-title">SCMM</div>
+        </div>
+        <nav class="site-sidebar-nav">
+            <a href="/index.html" class="site-sidebar-link" data-page="dashboard" id="dashboardNavLink" style="display:none;">Dashboard</a>
+            <a href="/viewer.html" class="site-sidebar-link" data-page="viewer">Live Broadcast</a>
+            <a href="/about.html" class="site-sidebar-link" data-page="about">About Us</a>
+            <a href="/organization.html" class="site-sidebar-link" data-page="organization">Organization</a>
+            <a href="/scmm-department.html" class="site-sidebar-link" data-page="scmm-department">SCMM Department</a>
+            <a href="/administrators.html" class="site-sidebar-link" data-page="administrators">Administrators and Directors</a>
+        </nav>
+    </aside>
+
+    <div class="site-main-content">
+    <div id="loader">Loading Live Broadcast...</div>
+
+    <div id="viewer-container" style="display:none;">
+        <header style="justify-content: space-between;">
+            <div style="display:flex; align-items:center; gap:15px;">
+                <svg class="header-emblem" viewBox="0 0 24 24" fill="none" stroke="#e2b13c" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="2" y1="12" x2="22" y2="12"></line>
+                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
+                <div class="header-titles">
+                    <h2>South Central Mindanao Mission</h2>
+                    <h1>LIVE MEDIA CENTER</h1>
+                </div>
+            </div>
+            <a href="login.html" id="staffLoginLink" style="color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 1px; text-decoration: none; border: 1px solid rgba(255,255,255,0.15); padding: 6px 12px; border-radius: 6px; white-space: nowrap;">Staff Login</a>
+        </header>
+
+        <div class="viewer-body">
+            <button id="enable-notifs-btn" onclick="enableNotifications()" style="display:none; width:100%; margin-bottom:15px; background: linear-gradient(180deg, var(--accent-gold) 0%, #c49429 100%); color: #111; border: none; padding: 12px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; text-transform: uppercase; letter-spacing: 1px;">
+                🔔 Turn On Notifications for New Posts
+            </button>
+
+            <div class="theme-banner">
+                <div class="theme-tag" id="theme-tag">This Month's Theme:</div>
+                <div class="theme-title" id="theme-title">REACHING MINDS, TOUCHING HEARTS.</div>
+            </div>
+
+            <div class="chronometer-enclosure">
+                <div class="chronometer-header-date" id="chrono-date">MONDAY, AUGUST 10, 2026</div>
+                <div class="chronometer-readout-time" id="chrono-time">1:05:16 <span>PM</span></div>
+                <div class="chronometer-footer-location">Kidapawan City Time</div>
+            </div>
+
+            <div id="posts-container">
+                <div class="announcement-card"><div class="scripture-body" style="color: #666;">Loading announcements...</div></div>
+            </div>
+
+            <div class="comment-wall">
+                <h3 class="comment-wall-header">💬 Viewer Comments</h3>
+                <div class="comment-form">
+                    <input type="text" id="comment-name" placeholder="Your Name" autocomplete="off" maxlength="60">
+                    <textarea id="comment-text" placeholder="Write a comment..." maxlength="500"></textarea>
+                    <button id="commentBtn" onclick="submitComment()">Post Comment</button>
+                </div>
+                <div id="comments-list"></div>
+            </div>
+
+            <div class="scripture-display-rack">
+                <div class="scripture-card">
+                    <div class="scripture-card-header" id="verse1-label">Daily Memory Verse</div>
+                    <div class="scripture-reference" id="verse1-reference">Philippians 4:13</div>
+                    <div class="scripture-body" id="verse1-text">"I can do all things through Christ who strengthens me."</div>
+                </div>
+                <div class="scripture-card">
+                    <div class="scripture-card-header" id="verse2-label">Sabbath Focus Devotional Quote</div>
+                    <div class="scripture-reference" id="verse2-reference">Proverbs 16:3</div>
+                    <div class="scripture-body" id="verse2-text">"Commit your actions to the Lord, and your plans will succeed."</div>
+                </div>
+            </div>
+
+            <div class="sync-status" id="sync-status">Cloud sync: connecting...</div>
+        </div>
+    </div>
+    </div>
+
+    <script>
+        // Firebase Realtime Database - shared with the admin dashboard.
+        const FIREBASE_DB_URL = "https://scmm-broadcast-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+        function toggleSiteSidebar() {
+            document.getElementById('siteSidebar').classList.toggle('open');
+            document.getElementById('sidebarOverlay').classList.toggle('show');
+        }
+
+        function highlightActiveSidebarLink(pageName) {
+            document.querySelectorAll('.site-sidebar-link').forEach(link => {
+                if (link.getAttribute('data-page') === pageName) {
+                    link.classList.add('active');
+                } else {
+                    link.classList.remove('active');
+                }
+            });
+        }
+
+        // Loads the editable theme banner + scripture cards from Firebase.
+        // Falls back to whatever is already in the HTML if nothing's been saved yet.
+        async function loadSiteContent() {
+            try {
+                const response = await fetch(FIREBASE_DB_URL + "/siteContent.json?t=" + Date.now(), {
+                    cache: "no-store"
+                });
+                if (!response.ok) return;
+                const content = await response.json();
+                if (!content) return;
+
+                if (content.themeTag) document.getElementById('theme-tag').innerText = content.themeTag;
+                if (content.themeTitle) document.getElementById('theme-title').innerText = content.themeTitle;
+                if (content.verse1Label) document.getElementById('verse1-label').innerText = content.verse1Label;
+                if (content.verse1Reference) document.getElementById('verse1-reference').innerText = content.verse1Reference;
+                if (content.verse1Text) document.getElementById('verse1-text').innerText = content.verse1Text;
+                if (content.verse2Label) document.getElementById('verse2-label').innerText = content.verse2Label;
+                if (content.verse2Reference) document.getElementById('verse2-reference').innerText = content.verse2Reference;
+                if (content.verse2Text) document.getElementById('verse2-text').innerText = content.verse2Text;
+            } catch (e) {
+                console.error('Site content load failed:', e);
+            }
+        }
+
+        window.onload = async function() {
+            highlightActiveSidebarLink('viewer');
+            document.getElementById('loader').style.display = 'none';
+            document.getElementById('viewer-container').style.display = 'block';
+
+            if (sessionStorage.getItem('scmm_admin_logged') === 'true') {
+                const loginLink = document.getElementById('staffLoginLink');
+                loginLink.href = 'index.html';
+                loginLink.innerText = 'Back to Dashboard';
+                document.getElementById('dashboardNavLink').style.display = '';
+            }
+
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(e => console.error('SW registration failed:', e));
+            }
+
+            initializeChronologicalTimeEngine();
+            loadSiteContent();
+            await loadViewerPosts();
+            setInterval(loadViewerPosts, 5000);
+            await loadComments();
+            setInterval(loadComments, 5000);
+
+            setupPushNotifications();
+        };
+
+        // ======================================================================
+        // PUSH NOTIFICATIONS
+        // ======================================================================
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+            for (let i = 0; i < rawData.length; ++i) {
+                outputArray[i] = rawData.charCodeAt(i);
+            }
+            return outputArray;
+        }
+
+        async function setupPushNotifications() {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+                return; // Browser doesn't support push (rare, older browsers)
+            }
+
+            // Only prompt automatically once - don't nag if they already said no.
+            if (Notification.permission === 'denied') return;
+            if (localStorage.getItem('scmm_push_declined') === 'true') return;
+
+            const btn = document.getElementById('enable-notifs-btn');
+
+            try {
+                const registration = await navigator.serviceWorker.ready;
+                const existingSub = await registration.pushManager.getSubscription();
+
+                if (existingSub) {
+                    if (btn) btn.style.display = 'none';
+                    return;
+                }
+
+                if (btn) btn.style.display = 'inline-block';
+            } catch (e) {
+                console.error('Push setup check failed:', e);
+            }
+        }
+
+        async function enableNotifications() {
+            const btn = document.getElementById('enable-notifs-btn');
+            try {
+                const permission = await Notification.requestPermission();
+                if (permission !== 'granted') {
+                    localStorage.setItem('scmm_push_declined', 'true');
+                    if (btn) btn.style.display = 'none';
+                    return;
+                }
+
+                const registration = await navigator.serviceWorker.ready;
+                const keyRes = await fetch('/api/vapid-public-key');
+                const { publicKey } = await keyRes.json();
+
+                const subscription = await registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(publicKey)
+                });
+
+                await fetch('/api/subscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(subscription)
+                });
+
+                if (btn) btn.style.display = 'none';
+            } catch (e) {
+                console.error('Enable notifications failed:', e);
+                alert('Could not turn on notifications: ' + e.message);
+            }
+        }
+
+        // Give this browser a persistent anonymous ID so it can recognize (and delete) its own comments later.
+        function getCommenterId() {
+            let id = localStorage.getItem('scmm_commenter_id');
+            if (!id) {
+                id = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+                localStorage.setItem('scmm_commenter_id', id);
+            }
+            return id;
+        }
+
+        function isAdmin() {
+            return sessionStorage.getItem('scmm_admin_logged') === 'true';
+        }
+
+        let lastRenderedCommentsHash = "";
+        let lastComments = [];
+        let editingCommentId = null;
+
+        async function loadComments() {
+            try {
+                const response = await fetch(FIREBASE_DB_URL + "/comments.json?t=" + Date.now(), {
+                    cache: "no-store"
+                });
+                if (!response.ok) throw new Error("status " + response.status);
+                const data = await response.json();
+                const comments = Array.isArray(data) ? data : [];
+                lastComments = comments;
+                renderComments(comments);
+            } catch (e) {
+                console.error("Comment fetch failed:", e);
+            }
+        }
+
+        function renderComments(comments) {
+            const list = document.getElementById('comments-list');
+            if (!list) return;
+
+            const currentHash = JSON.stringify(comments) + "|" + isAdmin() + "|" + editingCommentId;
+            if (currentHash === lastRenderedCommentsHash) return;
+            lastRenderedCommentsHash = currentHash;
+
+            if (!comments || comments.length === 0) {
+                list.innerHTML = `<div class="comment-item"><div class="comment-text">Be the first to comment!</div></div>`;
+                return;
+            }
+
+            const myId = getCommenterId();
+            const admin = isAdmin();
+
+            list.innerHTML = '';
+            comments.slice().reverse().forEach(c => {
+                const canManage = admin || c.ownerId === myId;
+                const item = document.createElement('div');
+                item.className = 'comment-item';
+
+                if (editingCommentId === c.id) {
+                    item.innerHTML = `
+                        <div class="comment-name">${escapeHtml(c.name)}</div>
+                        <textarea id="edit-textarea-${c.id}" class="comment-edit-textarea" maxlength="500">${escapeHtml(c.text)}</textarea>
+                        <div style="display:flex; gap:8px; margin-top:6px;">
+                            <button class="comment-save-btn" onclick="saveEditComment('${c.id}')">Save</button>
+                            <button class="comment-cancel-btn" onclick="cancelEditComment()">Cancel</button>
+                        </div>
+                    `;
+                } else {
+                    item.innerHTML = `
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
+                            <div style="flex:1;">
+                                <div class="comment-name">${escapeHtml(c.name)}</div>
+                                <div class="comment-text">${escapeHtml(c.text)}</div>
+                                <div class="comment-date">${c.date}${c.edited ? ' (edited)' : ''}</div>
+                            </div>
+                            ${canManage ? `
+                                <div style="display:flex; flex-direction:column; gap:4px;">
+                                    <button class="comment-edit-btn" onclick="startEditComment('${c.id}')">Edit</button>
+                                    <button class="comment-delete-btn" onclick="deleteComment('${c.id}')">Delete</button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }
+                list.appendChild(item);
+            });
+        }
+
+        function startEditComment(id) {
+            editingCommentId = id;
+            lastRenderedCommentsHash = "";
+            renderComments(lastComments);
+        }
+
+        function cancelEditComment() {
+            editingCommentId = null;
+            lastRenderedCommentsHash = "";
+            renderComments(lastComments);
+        }
+
+        async function saveEditComment(id) {
+            const textarea = document.getElementById('edit-textarea-' + id);
+            const newText = textarea.value.trim();
+            if (!newText) {
+                alert('Comment cannot be empty.');
+                return;
+            }
+
+            try {
+                const response = await fetch(FIREBASE_DB_URL + "/comments.json?t=" + Date.now(), {
+                    cache: "no-store"
+                });
+                const currentComments = response.ok ? await response.json() : [];
+                const comments = Array.isArray(currentComments) ? currentComments : [];
+                const target = comments.find(c => c.id === id);
+                if (target) {
+                    target.text = newText;
+                    target.edited = true;
+                }
+
+                const saveRes = await fetch(FIREBASE_DB_URL + "/comments.json", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(comments)
+                });
+
+                if (!saveRes.ok) throw new Error("Save failed");
+
+                editingCommentId = null;
+                lastRenderedCommentsHash = "";
+                await loadComments();
+            } catch (e) {
+                alert('Could not save edit: ' + e.message);
+            }
+        }
+
+        async function deleteComment(id) {
+            if (!confirm('Delete this comment?')) return;
+            try {
+                const response = await fetch(FIREBASE_DB_URL + "/comments.json?t=" + Date.now(), {
+                    cache: "no-store"
+                });
+                const currentComments = response.ok ? await response.json() : [];
+                const comments = (Array.isArray(currentComments) ? currentComments : []).filter(c => c.id !== id);
+
+                const saveRes = await fetch(FIREBASE_DB_URL + "/comments.json", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(comments)
+                });
+
+                if (!saveRes.ok) throw new Error("Delete failed");
+                lastRenderedCommentsHash = "";
+                await loadComments();
+            } catch (e) {
+                alert('Could not delete comment: ' + e.message);
+            }
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.innerText = str || '';
+            return div.innerHTML;
+        }
+
+        async function submitComment() {
+            const nameInput = document.getElementById('comment-name');
+            const textInput = document.getElementById('comment-text');
+            const btn = document.getElementById('commentBtn');
+
+            const name = nameInput.value.trim();
+            const text = textInput.value.trim();
+
+            if (!name || !text) {
+                alert('Please enter your name and a comment.');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = "Posting...";
+
+            try {
+                const response = await fetch(FIREBASE_DB_URL + "/comments.json?t=" + Date.now(), {
+                    cache: "no-store"
+                });
+                const currentComments = response.ok ? await response.json() : [];
+                const comments = Array.isArray(currentComments) ? currentComments : [];
+
+                comments.push({
+                    id: Date.now().toString(),
+                    ownerId: getCommenterId(),
+                    name: name,
+                    text: text,
+                    date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+                });
+
+                const saveRes = await fetch(FIREBASE_DB_URL + "/comments.json", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(comments)
+                });
+
+                if (!saveRes.ok) throw new Error("Save failed");
+
+                // Notify everyone with notifications turned on - failure here shouldn't block the comment itself.
+                try {
+                    await fetch('/api/notify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            title: `💬 New comment from ${name}`,
+                            body: text.slice(0, 100)
+                        })
+                    });
+                } catch (notifyErr) {
+                    console.error('Comment notification send failed:', notifyErr);
+                }
+
+                textInput.value = '';
+                lastRenderedCommentsHash = "";
+                await loadComments();
+            } catch (e) {
+                alert('Could not post comment: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Post Comment";
+            }
+        }
+
+        function initializeChronologicalTimeEngine() {
+            function constructChronometerTicks() {
+                const targetSystemDateObject = new Date();
+                document.getElementById('chrono-date').innerText = targetSystemDateObject.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).toUpperCase();
+                let hours = targetSystemDateObject.getHours();
+                const minutes = String(targetSystemDateObject.getMinutes()).padStart(2, '0');
+                const seconds = String(targetSystemDateObject.getSeconds()).padStart(2, '0');
+                const period = hours >= 12 ? 'PM' : 'AM';
+                hours = hours % 12 || 12;
+                document.getElementById('chrono-time').innerHTML = `${String(hours).padStart(2, '0')}:${minutes}:${seconds} <span>${period}</span>`;
+            }
+            constructChronometerTicks();
+            setInterval(constructChronometerTicks, 1000);
+        }
+
+        function setSyncStatus(text, ok) {
+            const el = document.getElementById('sync-status');
+            if (!el) return;
+            el.innerText = 'Cloud sync: ' + text;
+            el.style.color = ok ? '#8da9c4' : '#e2635f';
+        }
+
+        let lastRenderedPostsHash = "";
+
+        async function loadViewerPosts() {
+            try {
+                const response = await fetch(FIREBASE_DB_URL + "/posts.json?t=" + Date.now(), {
+                    cache: "no-store"
+                });
+                if (!response.ok) throw new Error("status " + response.status);
+                const data = await response.json();
+                const posts = Array.isArray(data) ? data : [];
+                renderPosts(posts);
+                setSyncStatus("connected", true);
+            } catch (e) {
+                console.error("Cloud fetch failed:", e);
+                setSyncStatus("offline, retrying...", false);
+            }
+        }
+
+        function parseAndEmbedVideo(text) {
+            if (!text) return '';
+            const urlRegex = /(https?:\/\/[^\s]+)/g;
+            const match = text.match(urlRegex);
+            const directUrl = match ? match[0].replace(/[.,;!?)]$/, '') : '';
+
+            let mediaHtml = '';
+
+            const fbRegex = /(https?:\/\/(?:www\.)?(?:facebook\.com|fb\.watch|[\w.-]+\/videos\/|[\w.-]+\/live_videos\/)[^\s]+)/g;
+            const fbMatch = text.match(fbRegex);
+            if (fbMatch) {
+                const rawUrl = fbMatch[0].replace(/[.,;!?)]$/, '');
+                const cleanUrl = encodeURIComponent(rawUrl);
+                mediaHtml = `
+                    <div class="video-container">
+                        <iframe src="https://www.facebook.com/plugins/video.php?href=${cleanUrl}&show_text=false&width=560&autoplay=true&allowfullscreen=true" scrolling="no" frameborder="0" allowfullscreen="true" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
+                    </div>
+                `;
+            }
+
+            const ytRegex = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:watch\?v=|live\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/g;
+            const ytMatch = ytRegex.exec(text);
+            if (ytMatch && ytMatch[1]) {
+                const ytId = ytMatch[1];
+                mediaHtml = `
+                    <div class="video-container">
+                        <iframe src="https://www.youtube.com/embed/${ytId}?autoplay=1&enablejsapi=1&rel=0" frameborder="0" allowfullscreen allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>
+                    </div>
+                `;
+            }
+
+            if (directUrl) {
+                mediaHtml += `
+                    <div style="margin-top: 12px; padding: 12px; background: #0b2545; border-radius: 6px; text-align: center;">
+                        <a href="${directUrl}" target="_blank" style="color: #e2b13c; font-weight: bold; text-decoration: none; font-size: 14px; word-break: break-all;">
+                            📱 Tap Here to Open Live Stream Directly: ${directUrl}
+                        </a>
+                    </div>
+                `;
+            }
+
+            return mediaHtml;
+        }
+
+        function renderPosts(posts) {
+            const container = document.getElementById('posts-container');
+            if (!container) return;
+            if (!posts || posts.length === 0) {
+                container.innerHTML = `<div class="announcement-card"><div class="scripture-body" style="color: #666;">No active broadcasts right now. Please check back soon.</div></div>`;
+                lastRenderedPostsHash = "";
+                return;
+            }
+
+            const currentHash = JSON.stringify(posts);
+            if (currentHash === lastRenderedPostsHash) return;
+            lastRenderedPostsHash = currentHash;
+
+            container.innerHTML = '';
+            posts.forEach(post => {
+                const card = document.createElement('div');
+                card.className = 'announcement-card';
+                const videoEmbedHtml = parseAndEmbedVideo((post.content || "") + " " + (post.title || ""));
+
+                let uploadedImageHtml = '';
+                if (post.imageUrl) {
+                    uploadedImageHtml = `<img src="${post.imageUrl}" style="width:100%; border-radius:8px; margin-top:12px; display:block;" alt="Post image">`;
+                }
+
+                let uploadedVideoHtml = '';
+                if (post.videoUrl) {
+                    uploadedVideoHtml = `<video controls style="width:100%; border-radius:8px; margin-top:12px; display:block; background:#000;"><source src="${post.videoUrl}"></video>`;
+                }
+
+                card.innerHTML = `
+                    <div class="announcement-card-header">
+                        <span class="announcement-title">${post.title}</span>
+                    </div>
+                    <div class="scripture-body" style="color: #333; margin-top: 5px;">${post.content}</div>
+                    ${videoEmbedHtml}
+                    ${uploadedImageHtml}
+                    ${uploadedVideoHtml}
+                    <div style="font-size: 10px; color: #888; margin-top: 10px; text-transform: uppercase;">Published: ${post.date}</div>
+                `;
+                container.appendChild(card);
+            });
+        }
+    </script>
+</body>
+</html>
