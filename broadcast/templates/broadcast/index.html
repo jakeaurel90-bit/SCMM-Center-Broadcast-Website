@@ -245,6 +245,18 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
 .thumb-btn:hover{background:#eef6f2}
 </style>
 <!-- scmm-thumbs:end -->
+<!-- scmm-reels:start -->
+<style>
+.video-container.reel{height:auto;aspect-ratio:9/16;max-width:360px;margin:12px auto 0}
+</style>
+<!-- scmm-reels:end -->
+<!-- scmm-sharefix:start -->
+<style>
+.fb-open{position:absolute;right:12px;bottom:12px;z-index:2;background:rgba(0,0,0,.68);color:#fff!important;border-radius:999px;padding:8px 14px;font-size:12px;font-weight:700;text-decoration:none;letter-spacing:.3px}
+.fb-open:hover,.fb-open:focus-visible{background:#1877f2}
+.post-creation-panel .fix-links-btn{background:#fff8ea;color:#0b5d4b;border:1px solid var(--line);margin-top:10px}
+</style>
+<!-- scmm-sharefix:end -->
 </head>
 <body>
 
@@ -331,6 +343,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                         <div id="upload-progress" style="color: var(--accent-gold); font-size: 12px; margin-bottom: 10px; display:none;"></div>
 
                         <button id="publishBtn" onclick="publishOnlinePost()">Publish Live Online</button>
+                        <button type="button" id="fixLinksBtn" class="fix-links-btn" onclick="fixOldFacebookPosts()">Fix Facebook links on older posts</button>
                     </div>
 
                     <div id="posts-container">
@@ -639,6 +652,20 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                     thumbnailUrl = await uploadThumb(thumbFile);
                 }
 
+                let fbUrl = '';
+                const fbShare = content.match(/(?:https?:\/\/)?(?:[\w-]+\.)*(?:facebook\.com\/share\/|fb\.watch\/|fb\.me\/|l\.facebook\.com\/)[^\s]+/i);
+                if (fbShare) {
+                    progressEl.innerText = 'Checking the Facebook link...';
+                    try {
+                        const rr = await fetch('/api/resolve?url=' + encodeURIComponent(fbShare[0].replace(/[.,;!?)]$/, '')));
+                        const dd = await rr.json();
+                        if (dd && dd.ok && dd.url) fbUrl = dd.url;
+                    } catch (e) { console.error('Resolve failed:', e); }
+                    if (!fbUrl && !confirm('This Facebook share link could not be converted automatically, so it may show Video Unavailable on the website.\n\nTip: open the video on Facebook, copy the address from the browser bar (it contains /reel/ or /watch/?v=), and paste that instead.\n\nPost it anyway?')) {
+                        return;
+                    }
+                }
+
                 progressEl.innerText = 'Saving post...';
                 const currentPosts = await getPostsFromCloud();
 
@@ -649,6 +676,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                     content: content,
                     imageUrl: imageUrl,
                     videoUrl: videoUrl,
+                    fbUrl: fbUrl,
                     thumbnailUrl: thumbnailUrl,
                     date: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
                 };
@@ -763,13 +791,92 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
         }
 
         // Shows a thumbnail + play button. The real player loads only after a click.
-        function videoFacade(embedSrc, thumb, label) {
+        // ---- Fix Facebook share links on older posts ----
+        async function fixOldFacebookPosts() {
+            const btn = document.getElementById('fixLinksBtn');
+            const label = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = 'Checking posts...';
+            let fixed = 0;
+            const failed = [];
+            try {
+                const posts = await getPostsFromCloud();
+                for (const p of posts) {
+                    if (p.fbUrl) continue;
+                    const m = ((p.content || '') + ' ' + (p.title || '')).match(/(?:https?:\/\/)?(?:[\w-]+\.)*(?:facebook\.com\/share\/|fb\.watch\/|fb\.me\/|l\.facebook\.com\/)[^\s]+/i);
+                    if (!m) continue;
+                    try {
+                        const r = await fetch('/api/resolve?url=' + encodeURIComponent(m[0].replace(/[.,;!?)]$/, '')));
+                        const d = await r.json();
+                        if (d && d.ok && d.url) { p.fbUrl = d.url; fixed++; } else { failed.push(p.title || 'Untitled post'); }
+                    } catch (e) { failed.push(p.title || 'Untitled post'); }
+                }
+                if (fixed) {
+                    await savePostsToCloud(posts);
+                    lastRenderedPostsHash = '';
+                    fetchOnlinePosts();
+                }
+                alert(fixed + ' post(s) fixed.' + (failed.length ? '\n\nCould not be converted automatically:\n- ' + failed.join('\n- ') + '\n\nFor these, open the video on Facebook, copy the address from the browser bar, and post it again.' : ''));
+            } catch (e) {
+                alert('Could not check the posts: ' + e.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = label;
+            }
+        }
+
+        // ---- Resolve Facebook share/short links, and other video sites ----
+        const fbResolved = {};
+        function needsResolve(u) {
+            return /facebook\.com\/share\/|fb\.watch|fb\.me|fb\.com|l\.facebook\.com|\/\/(?:m|web|mbasic|touch|mobile)\.facebook\.com/i.test(u || '');
+        }
+        async function resolveFacebookLinks() {
+            const els = document.querySelectorAll('.video-facade[data-fb]');
+            for (const el of els) {
+                const raw = el.dataset.fb;
+                if (!raw || el.dataset.resolved || !needsResolve(raw)) continue;
+                el.dataset.resolved = '1';
+                try {
+                    let d = fbResolved[raw];
+                    if (!d) {
+                        const r = await fetch('/api/resolve?url=' + encodeURIComponent(raw));
+                        d = await r.json();
+                        fbResolved[raw] = d;
+                    }
+                    if (!d || !d.ok || !d.url) continue;
+                    const isReel = /\/reels?\//i.test(d.url);
+                    el.dataset.src = 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(d.url) + '&show_text=false' + (isReel ? '&width=360&height=640' : '&width=560') + '&autoplay=true';
+                    if (isReel) el.classList.add('reel');
+                    if (d.image && !el.querySelector('img') && /^https:\/\/[\w.-]*(?:fbcdn\.net|facebook\.com)\//.test(d.image)) {
+                        const img = document.createElement('img');
+                        img.src = d.image;
+                        img.alt = '';
+                        img.loading = 'lazy';
+                        el.insertBefore(img, el.firstChild);
+                    }
+                } catch (e) { /* keep the original link */ }
+            }
+        }
+        function otherEmbed(text) {
+            let m;
+            if ((m = /vimeo\.com\/(?:video\/|channels\/[\w-]+\/|groups\/[\w-]+\/videos\/)?(\d{6,})/i.exec(text))) return { src: 'https://player.vimeo.com/video/' + m[1] + '?autoplay=1', label: 'Vimeo video - click to play' };
+            if ((m = /dailymotion\.com\/video\/([a-z0-9]+)|dai\.ly\/([a-z0-9]+)/i.exec(text))) return { src: 'https://www.dailymotion.com/embed/video/' + (m[1] || m[2]) + '?autoplay=1', label: 'Dailymotion video - click to play' };
+            if ((m = /tiktok\.com\/@[\w.-]+\/video\/(\d+)/i.exec(text))) return { src: 'https://www.tiktok.com/embed/v2/' + m[1], label: 'TikTok video - click to play', cls: 'reel' };
+            if ((m = /instagram\.com\/(?:[\w.-]+\/)?(reel|reels|p|tv)\/([\w-]+)/i.exec(text))) return { src: 'https://www.instagram.com/' + (/^reel/i.test(m[1]) ? 'reel' : 'p') + '/' + m[2] + '/embed', label: 'Instagram - click to play', cls: 'reel' };
+            if ((m = /drive\.google\.com\/file\/d\/([\w-]+)/i.exec(text))) return { src: 'https://drive.google.com/file/d/' + m[1] + '/preview', label: 'Google Drive video - click to play' };
+            if ((m = /https?:\/\/[^\s]+?\.(?:mp4|webm|ogg|mov|m4v)(?:\?[^\s]*)?/i.exec(text))) return { file: m[0].replace(/[.,;!?)]$/, '') };
+            return null;
+        }
+        // Shows a thumbnail + play button. The real player loads only after a click.
+        function videoFacade(embedSrc, thumb, label, cls, fb) {
+            if (fb) setTimeout(resolveFacebookLinks, 0);
             return `
-                <div class="video-container video-facade" data-src="${embedSrc}" role="button" tabindex="0" aria-label="Play video"
+                <div class="video-container video-facade${cls ? ' ' + cls : ''}" data-src="${embedSrc}" data-fb="${fb ? esc(fb) : ''}" role="button" tabindex="0" aria-label="Play video"
                      onclick="loadEmbed(this)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();loadEmbed(this);}">
                     ${thumb ? `<img src="${thumb}" alt="" loading="lazy">` : ''}
                     <span class="play-badge">&#9654;</span>
                     <span class="facade-label">${label}</span>
+                    ${fb ? `<a class="fb-open" href="${esc(fb)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Watch on Facebook &#8599;</a>` : ''}
                 </div>`;
         }
 
@@ -802,10 +909,11 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
             const fbMatch = text.match(fbRegex);
             if (fbMatch) {
                 const rawUrl = fbMatch[0].replace(/[.,;!?)]$/, '');
+                const isReel = /\/reels?\/|\/share\/r\//i.test(rawUrl);
                 const cleanUrl = encodeURIComponent((/^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl).replace(/^(https?:\/\/)(?:m|web|mbasic|touch|mobile)\.facebook\.com/i, '$1www.facebook.com'));
                 mediaHtml = videoFacade(
-                    `https://www.facebook.com/plugins/video.php?href=${cleanUrl}&amp;show_text=false&amp;width=560&amp;autoplay=true`,
-                    customThumb || '', 'Facebook video - click to play');
+                    `https://www.facebook.com/plugins/video.php?href=${cleanUrl}&amp;show_text=false${isReel ? '&amp;width=360&amp;height=640' : '&amp;width=560'}&amp;autoplay=true`,
+                    customThumb || '', 'Facebook video - click to play', isReel ? 'reel' : '', rawUrl);
             }
 
             const ytRegex = /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|live\/|embed\/|shorts\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/g;
@@ -815,6 +923,15 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                 mediaHtml = videoFacade(
                     `https://www.youtube.com/embed/${ytId}?autoplay=1&amp;rel=0`,
                     customThumb || `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`, 'YouTube video - click to play');
+            }
+
+            if (!mediaHtml) {
+                const o = otherEmbed(text);
+                if (o) {
+                    mediaHtml = o.file
+                        ? '<video controls preload="none" playsinline src="' + esc(o.file) + '" style="width:100%; border-radius:8px; margin-top:12px; display:block; background:#000;"></video>'
+                        : videoFacade(o.src, '', o.label, o.cls || '');
+                }
             }
 
             if (directUrl && !(videoOnly && mediaHtml && !fbMatch)) {
@@ -854,7 +971,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                 const card = document.createElement('div');
                 card.className = 'announcement-card';
                 const isLive = currentSection === 'live';
-                const videoEmbedHtml = parseAndEmbedVideo((post.content || "") + " " + (post.title || ""), isLive, ownThumb(post));
+                const videoEmbedHtml = parseAndEmbedVideo((post.fbUrl ? post.fbUrl + ' ' : '') + (post.content || "") + " " + (post.title || ""), isLive, ownThumb(post));
 
                 let uploadedImageHtml = '';
                 if (post.imageUrl && !isLive) {
