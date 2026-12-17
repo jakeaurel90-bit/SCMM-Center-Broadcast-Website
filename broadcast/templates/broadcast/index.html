@@ -257,6 +257,13 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
 .post-creation-panel .fix-links-btn{background:#fff8ea;color:#0b5d4b;border:1px solid var(--line);margin-top:10px}
 </style>
 <!-- scmm-sharefix:end -->
+<!-- scmm-little:start -->
+<style>
+.section-nav button[data-section="little"]::before,.section-nav button[data-v="little"]::before{background:#f4a261}
+#posts-container[data-tab="little"]{grid-template-columns:1fr;gap:16px}
+#posts-container[data-tab="little"] .announcement-card.featured{grid-column:auto;border-left-width:5px;box-shadow:0 2px 10px rgba(60,50,20,.06)}
+</style>
+<!-- scmm-little:end -->
 </head>
 <body>
 
@@ -274,6 +281,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                     <button type="button" data-section="live">Live Program <span class="sub-count" id="count-live">0</span></button>
                     <button type="button" data-section="news">Adventist News <span class="sub-count" id="count-news">0</span></button>
                     <button type="button" data-section="announce">Announcements <span class="sub-count" id="count-announce">0</span></button>
+                    <button type="button" data-section="little">Little Lights <span class="sub-count" id="count-little">0</span></button>
                     <button type="button" data-section="post">Post <span class="sub-count" id="count-post">0</span></button>
                 </div>
                 <a href="/viewer.html" data-page="viewer">Live Broadcast</a>
@@ -324,6 +332,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
                             <option value="live">Live Program</option>
                             <option value="news">Adventist News</option>
                             <option value="announce">Announcements</option>
+                            <option value="little">Little Lights</option>
                             <option value="post">Post</option>
                         </select>
                         <input type="text" id="new-post-title" placeholder="Announcement Title..." autocomplete="off">
@@ -424,12 +433,13 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
             live: { name: 'Live Program', sub: 'Live videos only. Add a Facebook or YouTube live link to publish here.', heading: '+ Add Live Program', hint: 'Paste any Facebook or YouTube link to the live or recorded video here (required)...', empty: 'No live programs yet. Add a live link above.' },
             news: { name: 'Adventist News', sub: 'Church news, kept separate from announcements.', heading: '+ Add Adventist News', hint: 'Write the news story here, or paste a link (optional)...', empty: 'No Adventist News yet. Publish the first story above.' },
             announce: { name: 'Announcements', sub: 'Official announcements for the mission.', heading: '+ Add Announcement', hint: 'Write the announcement here, or paste a link (optional)...', empty: 'No announcements yet. Publish the first one above.' },
+            little: { name: 'Little Lights', sub: 'Posts and updates for Little Lights.', heading: '+ Add Little Lights Post', hint: 'Write the Little Lights post here, or paste a video link (optional)...', empty: 'No Little Lights posts yet. Publish the first one above.' },
             post: { name: 'Post', sub: 'Random posts and general updates.', heading: '+ Create Global Broadcast Post', hint: 'Paste Facebook Live or YouTube Live link here (optional)...', empty: '${SECTIONS[currentSection].empty}' }
         };
         let currentSection = 'post';
         let allPosts = [];
         // Older posts have no category, so they count as Post.
-        const catOf = p => (p && ['live', 'news', 'announce', 'post'].includes(p.category)) ? p.category : 'post';
+        const catOf = p => (p && ['live', 'news', 'announce', 'little', 'post'].includes(p.category)) ? p.category : 'post';
 
         function initSections() {
             const fromHash = location.hash.replace('#', '');
@@ -473,7 +483,7 @@ footer{background-color:#0a4d3c!important;color:#cfe5db!important}
         }
 
         function updateSectionCounts(posts) {
-            const c = { live: 0, news: 0, announce: 0, post: 0 };
+            const c = { live: 0, news: 0, announce: 0, little: 0, post: 0 };
             (posts || []).forEach(p => c[catOf(p)]++);
             Object.keys(c).forEach(k => {
                 const el = document.getElementById('count-' + k);
